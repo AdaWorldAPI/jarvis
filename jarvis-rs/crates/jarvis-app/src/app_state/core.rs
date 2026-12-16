@@ -31,6 +31,9 @@ pub(super) struct ChatStreamHostState {
 }
 
 #[derive(Debug, Clone, Copy)]
+// The capture rectangle is read only by the macOS capture backend
+// (`workspace_capture/macos.rs`); the Linux and Windows backends are stubs.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub(super) struct ChatStreamCaptureRequest {
     pub controller_pane_id: u32,
     pub x: i32,
@@ -104,6 +107,9 @@ pub struct JarvisApp {
     pub(super) chat_stream_capture_rx: Option<Receiver<ChatStreamCaptureResult>>,
     pub(super) chat_stream_capture_in_flight: bool,
     pub(super) last_terminal_focus: Option<u32>,
+    /// The focus last published on the EventBus (J1-P perception), so a
+    /// focus event is published only when focus actually changes.
+    pub(super) perceived_focus: std::cell::Cell<Option<u32>>,
 
     // Crypto service (identity + encryption)
     pub(super) crypto: Option<jarvis_platform::CryptoService>,
@@ -186,6 +192,7 @@ impl JarvisApp {
             chat_stream_capture_rx: None,
             chat_stream_capture_in_flight: false,
             last_terminal_focus: Some(1),
+            perceived_focus: std::cell::Cell::new(None),
             crypto: None,
             boot: None,
             boot_webview_active: false,
