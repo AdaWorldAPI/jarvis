@@ -17,8 +17,15 @@ lance-graph-contract = { git = "https://github.com/AdaWorldAPI/lance-graph", bra
 lance-graph-dt64 = { git = "https://github.com/AdaWorldAPI/lance-graph", branch = "main" }
 lance-graph-xlog = { git = "https://github.com/AdaWorldAPI/lance-graph", branch = "main" }
 
+[dev-dependencies]
+lance-graph-mask-risc = { git = "https://github.com/AdaWorldAPI/lance-graph", branch = "main" }
+
 [features]
 default = []
 # Negative control only: ignores the external bind contribution. The focused
 # continuation witness must fail with this feature enabled.
 disable-external-contribution = []
+# Upstream negative controls: each named safety witness must go red when its
+# specific native check is disabled.
+disable-source-basis = ["lance-graph-dt64/disable-source-basis"]
+disable-borrow-all-at-frame = ["lance-graph-dt64/disable-borrow-all-at-frame"]
