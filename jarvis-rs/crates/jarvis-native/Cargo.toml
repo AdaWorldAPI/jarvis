@@ -18,6 +18,7 @@ lance-graph-dt64 = { git = "https://github.com/AdaWorldAPI/lance-graph", branch 
 lance-graph-xlog = { git = "https://github.com/AdaWorldAPI/lance-graph", branch = "main" }
 
 [dev-dependencies]
+cognitive-shader-driver = { git = "https://github.com/AdaWorldAPI/lance-graph", branch = "main" }
 lance-graph-mask-risc = { git = "https://github.com/AdaWorldAPI/lance-graph", branch = "main" }
 
 [features]
@@ -29,3 +30,8 @@ disable-external-contribution = []
 # specific native check is disabled.
 disable-source-basis = ["lance-graph-dt64/disable-source-basis"]
 disable-borrow-all-at-frame = ["lance-graph-dt64/disable-borrow-all-at-frame"]
+
+# lance-graph declares its sibling ndarray as a path dependency. Redirect that
+# package to the authoritative sibling repository for this standalone consumer.
+[patch."https://github.com/AdaWorldAPI/lance-graph"]
+ndarray = { git = "https://github.com/AdaWorldAPI/ndarray", branch = "master" }
