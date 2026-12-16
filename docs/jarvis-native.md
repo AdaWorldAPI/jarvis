@@ -15,6 +15,29 @@ migration.
   native `Cube::bag_count_view_admitted` terminal.
 - Seventeen external-crate witnesses, including the native integration seams
   below and independent nested-loop test oracles.
+- An executable `native_replay` example composes all five seams in one headless
+  process: admitted View execution, retained positional lane borrows, the
+  registered source basis, exact bag multiplicity, and Palette256/Quad8 reads.
+
+### Executable native consumer
+
+Run:
+
+```text
+cargo run --manifest-path jarvis-rs/crates/jarvis-native/Cargo.toml --example native_replay
+```
+
+Observed output:
+
+```text
+native View continuation: middle-2 bag count = 2
+retained positional borrow: [1, 0, 1], repeats preserved
+closed Palette256 compose4: 11
+direct Quad8 product fold: 8 addresses, raw sum 5404
+```
+
+The example constructs only the resident fixture and prints boundary results.
+It introduces no runtime, scheduler, owner, registry, cache, or provider.
 
 ### lance-graph #1336/#1337: closed Palette256 laws and Quad8 dual views
 
@@ -78,7 +101,8 @@ premise pooling is a separate layer and is not emulated here.
 The package contains no `World`, `Record`, `Transition`, `ThoughtCtx`, consumer
 registry, provider, executor, scheduler, cache, graph engine, JSON, desktop
 dependency, effect, durable write, or second event bus. The resident native
-owner remains the sole state owner. Only the test oracle materializes values.
+owner remains the sole state owner. Only fixture input, test oracles, and
+boundary output materialize values.
 
 The crate is standalone so internal native dependencies can float on `main`
 without entering the desktop lockfile.
