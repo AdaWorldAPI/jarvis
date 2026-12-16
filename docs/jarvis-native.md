@@ -13,8 +13,23 @@ migration.
   refusals remain errors and cannot silently become model invocations.
 - External-contribution composition through `Cube::bind`, followed by the
   native `Cube::bag_count_view_admitted` terminal.
-- Thirteen external-crate witnesses, including the native integration seams
+- Seventeen external-crate witnesses, including the native integration seams
   below and independent nested-loop test oracles.
+
+### lance-graph #1336/#1337: closed Palette256 laws and Quad8 dual views
+
+The external `native_palette` target consumes `cognitive-shader-driver`
+directly. Its witnesses establish that four resident `Quad8` bytes are read as
+two direct Palette256 addresses without conversion, `compose4` collapses two
+relation reads through one perturbation read into one native byte, bounded
+hops retain one byte, and `fold_product` visits the implicit product directly
+in deterministic order. No float metric state, 256^4 cross table, 4096-cell
+object, or intermediate Cartesian population is created.
+
+The standalone package redirects lance-graph's sibling `ndarray` path
+dependency to the authoritative `AdaWorldAPI/ndarray` repository. Current
+`ProductAddress12`/`fold_product` APIs are used; no superseded PR-time symbol
+is frozen.
 
 ### lance-graph #2160: retained addresses and in-place reads
 
@@ -72,7 +87,7 @@ without entering the desktop lockfile.
 
 Executed locally with Rust 1.100.1:
 
-- `jarvis-native`: 13/13 tests passed.
+- `jarvis-native`: 17/17 tests passed (13 continuation + 4 Palette256/Quad8).
 - All-target/all-feature Clippy passed with warnings denied.
 - Formatting and `git diff --check` passed.
 - The external-contribution disable control failed as required.
