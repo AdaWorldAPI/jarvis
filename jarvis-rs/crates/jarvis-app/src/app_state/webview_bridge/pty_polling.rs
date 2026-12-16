@@ -53,6 +53,7 @@ impl JarvisApp {
 
             let exit_code = self.ptys.kill_and_remove(pane_id);
             let code = exit_code.unwrap_or(0);
+            self.perceive_pty_exited(pane_id, code);
 
             if let Some(ref registry) = self.webviews {
                 if let Some(handle) = registry.get(pane_id) {
