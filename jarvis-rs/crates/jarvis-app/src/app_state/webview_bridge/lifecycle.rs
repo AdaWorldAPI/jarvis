@@ -193,7 +193,10 @@ impl JarvisApp {
             return;
         }
 
+        let focused_before = self.tiling.focused_id();
         if self.tiling.close_pane(pane_id) {
+            self.perceive_pane_closed(pane_id);
+            self.perceive_focus_if_moved(focused_before);
             self.destroy_webview_for_pane(pane_id);
             self.sync_webview_bounds();
             self.needs_redraw = true;
@@ -326,7 +329,7 @@ impl JarvisApp {
 
     /// Process pending webview events (IPC messages, page loads, etc.).
     pub(in crate::app_state) fn poll_webview_events(&mut self) {
-        let events: Vec<WebViewEvent> = match &self.webviews {
+        let events: Vec<WebViewEvent> = match &mut self.webviews {
             Some(registry) => registry.drain_events(),
             None => return,
         };
@@ -387,7 +390,7 @@ impl JarvisApp {
                                         "#adContainerMainMenu,#adContainerTop,#adContainerBottom,",
                                         "#adContainerPillars,#videoAdOverlay,",
                                         "[id^=\"kartbros-io_\"],.info-section,",
-                                        "ins.adsbygoogle,[id^=\"google_ads\"],[id^=\"aswift\"]",
+                                        "ins.adsbygoogle,[id^=\"google_ads\"],[id^=\"aswift\"]'",
                                         "{display:none!important;width:0!important;height:0!important}",
                                       "';",
                                       "(document.head||document.documentElement).appendChild(s);",
