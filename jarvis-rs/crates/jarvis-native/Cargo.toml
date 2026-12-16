@@ -1,0 +1,24 @@
+[package]
+name = "jarvis-native"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.99.0"
+license = "MIT"
+publish = false
+description = "Thin headless Jarvis consumer composition over admitted lance-graph virtual Views. No resident world, provider, executor, or secondary state owner."
+
+# Internal native repositories float on main. Keeping this headless package
+# standalone prevents their moving revision graph from entering the desktop
+# workspace lockfile. See EXO-171 and docs/jarvis-native.md.
+[workspace]
+
+[dependencies]
+lance-graph-contract = { git = "https://github.com/AdaWorldAPI/lance-graph", branch = "main" }
+lance-graph-dt64 = { git = "https://github.com/AdaWorldAPI/lance-graph", branch = "main" }
+lance-graph-xlog = { git = "https://github.com/AdaWorldAPI/lance-graph", branch = "main" }
+
+[features]
+default = []
+# Negative control only: ignores the external bind contribution. The focused
+# continuation witness must fail with this feature enabled.
+disable-external-contribution = []
