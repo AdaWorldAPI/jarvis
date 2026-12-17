@@ -41,6 +41,14 @@ impl JarvisApp {
             self.perceive_pane_focused(now);
         }
     }
+
+    /// The PTY belonging to a pane terminated with this exit code.
+    pub(super) fn perceive_pty_exited(&self, pane_id: u32, exit_code: u32) {
+        self.event_bus.publish(Event::PtyExited {
+            pane_id: PaneId(pane_id),
+            exit_code,
+        });
+    }
 }
 
 #[cfg(test)]
@@ -149,6 +157,23 @@ mod tests {
         assert_eq!(
             drain(&mut rx),
             vec![format!("{:?}", Event::PaneFocused(PaneId(focused)))]
+        );
+    }
+
+    #[test]
+    fn a_pty_exit_publishes_the_typed_pane_and_exit_code() {
+        let app = app();
+        let mut rx = app.event_bus.subscribe();
+        app.perceive_pty_exited(42, 17);
+        assert_eq!(
+            drain(&mut rx),
+            vec![format!(
+                "{:?}",
+                Event::PtyExited {
+                    pane_id: PaneId(42),
+                    exit_code: 17,
+                }
+            )]
         );
     }
 

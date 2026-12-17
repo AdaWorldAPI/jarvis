@@ -10,6 +10,10 @@ pub enum Event {
     PaneOpened(PaneId),
     PaneClosed(PaneId),
     PaneFocused(PaneId),
+    PtyExited {
+        pane_id: PaneId,
+        exit_code: u32,
+    },
     PresenceUpdate {
         user_id: String,
         status: String,
@@ -90,6 +94,29 @@ mod tests {
 
         let e3 = rx.recv().await.unwrap();
         assert!(matches!(e3, Event::PaneClosed(id) if id == PaneId(1)));
+    }
+
+    #[tokio::test]
+    async fn pty_exit_event_preserves_the_pane_and_exit_code() {
+        let bus = EventBus::new(16);
+        let mut rx = bus.subscribe();
+        let event = Event::PtyExited {
+            pane_id: PaneId(42),
+            exit_code: 17,
+        };
+
+        let json = serde_json::to_string(&event).unwrap();
+        let decoded: Event = serde_json::from_str(&json).unwrap();
+        bus.publish(decoded);
+
+        let received = rx.recv().await.unwrap();
+        assert!(matches!(
+            received,
+            Event::PtyExited {
+                pane_id: PaneId(42),
+                exit_code: 17,
+            }
+        ));
     }
 
     #[tokio::test]
