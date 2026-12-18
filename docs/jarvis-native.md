@@ -18,6 +18,9 @@ migration.
 - An executable `native_replay` example composes all five seams in one headless
   process: admitted View execution, retained positional lane borrows, the
   registered source basis, exact bag multiplicity, and Palette256/Quad8 reads.
+- The same executable adopts merged lance-graph #2423: `Codegraph::with_cube`
+  composes a resident Codegraph View, and Jarvis folds it through the admitted
+  native terminal with an independent duplicate-CALLS row oracle.
 
 ### Executable native consumer
 
@@ -32,12 +35,19 @@ Observed output:
 ```text
 native View continuation: middle-2 bag count = 2
 retained positional borrow: [1, 0, 1], repeats preserved
+Codegraph with_cube adoption: duplicate CALLS bag count = 2
 closed Palette256 compose4: 11
 direct Quad8 product fold: 8 addresses, raw sum 5404
 ```
 
 The example constructs only the resident fixture and prints boundary results.
 It introduces no runtime, scheduler, owner, registry, cache, or provider.
+
+For the Codegraph path, only `View`, `Frame`, and held relation spaces leave
+`with_cube`; the resident `Cube` and `MapTable` references remain inside their
+owner. `bag_count_view` now accepts `&Cube`, reflecting the read-only terminal
+and allowing direct use of `Codegraph::cube()` after composition. Existing
+`&mut Cube` callers remain source-compatible through coercion.
 
 ### lance-graph #1336/#1337: closed Palette256 laws and Quad8 dual views
 
