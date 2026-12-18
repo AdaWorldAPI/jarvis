@@ -55,7 +55,7 @@ impl JarvisApp {
             IpcPayload::Json(v) => v
                 .get("path")
                 .and_then(|p| p.as_str())
-                .map(|s| PathBuf::from(s)),
+                .map(PathBuf::from),
             _ => None,
         }
         .unwrap_or_else(|| {
