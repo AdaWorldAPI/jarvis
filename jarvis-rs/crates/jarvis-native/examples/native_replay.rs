@@ -9,6 +9,8 @@ use cognitive_shader_driver::{
     PaletteLut, PalettePerturbation, PaletteState, Quad8, PALETTE_LUT_LEN,
 };
 use jarvis_native::{bag_count_view, Resolution};
+use lance_graph_codegraph::graph::{CALLS, NODE};
+use lance_graph_codegraph::Codegraph;
 use lance_graph_contract::class_view::{ClassId, ClassView, WideFieldMask};
 use lance_graph_contract::ontology::{DisplayTemplate, FieldRef};
 use lance_graph_contract::set_rules::{Population, Truth};
@@ -137,7 +139,7 @@ fn native_view_continuation() {
     let result = bag_count_view(
         &store,
         table.frames(),
-        &mut cube,
+        &cube,
         Some(&method),
         words,
         &table,
@@ -189,6 +191,62 @@ fn native_view_continuation() {
     println!("retained positional borrow: {returned:?}, repeats preserved");
 }
 
+fn native_codegraph_adoption() {
+    let dir =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/fixtures/native_codegraph");
+    let mut graph = Codegraph::open(&dir).expect("open the resident Codegraph fixture");
+    let run = graph.pos("jarvis_native::run").expect("caller position");
+    let alpha = graph.pos("jarvis_native::alpha").expect("callee position");
+    let independent = (0..graph.rows())
+        .filter(|&row| {
+            graph.row_predicate(row) == "CALLS_RESOLVED"
+                && graph.row_subject(row) == "jarvis_native::run"
+                && graph.row_object(row) == "jarvis_native::alpha"
+        })
+        .count();
+    assert_eq!(independent, 2, "fixture oracle sees both CALLS rows");
+
+    // lance-graph #2423 exposes composition without exposing ownership. The
+    // native View, Frame, and held relation spaces leave the closure; Cube and
+    // MapTable references do not.
+    let (view, under, held) = graph.with_cube(|cube, table| {
+        let callers = cube.add_set(table, &[run]).expect("caller set");
+        let callees = cube.add_set(table, &[alpha]).expect("callee set");
+        let nodes = cube.scan(NODE).expect("scan NODE");
+        let nodes = cube.restrict(nodes, 0, callers).expect("restrict caller");
+        let calls = cube.scan(CALLS).expect("scan CALLS");
+        let calls = cube.restrict(calls, 1, callees).expect("restrict callee");
+        let view = cube.join(nodes, 0, calls, 0).expect("join caller");
+        let under = cube.frame().clone();
+        let held = vec![(NODE, cube.rel_space(NODE)), (CALLS, cube.rel_space(CALLS))];
+        (view, under, held)
+    });
+
+    let store = store();
+    let method = store.method_ref(CLASS, BAGCOUNT).unwrap();
+    let result = bag_count_view(
+        &store,
+        graph.table().frames(),
+        graph.cube(),
+        Some(&method),
+        words,
+        graph.table(),
+        view,
+        &under,
+        &held,
+    )
+    .expect("admitted Codegraph continuation");
+    let Resolution::Native(counts) = result else {
+        panic!("the registered native method must resolve")
+    };
+    assert_eq!(
+        counts[run as usize], independent as i64,
+        "native result matches the independent row oracle"
+    );
+    assert_eq!(graph.cube().stats().rows_materialized, 0);
+    println!("Codegraph with_cube adoption: duplicate CALLS bag count = 2");
+}
+
 fn law(mut f: impl FnMut(u8, u8) -> u8) -> Box<[u8; PALETTE_LUT_LEN]> {
     let mut entries = vec![0_u8; PALETTE_LUT_LEN];
     for left in 0_u16..=255 {
@@ -227,5 +285,6 @@ fn native_palette_continuation() {
 
 fn main() {
     native_view_continuation();
+    native_codegraph_adoption();
     native_palette_continuation();
 }
