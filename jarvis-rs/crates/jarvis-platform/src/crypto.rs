@@ -8,6 +8,7 @@ use base64::Engine;
 use hmac::Hmac;
 use p256::ecdsa::signature::Signer;
 use p256::ecdsa::{Signature, SigningKey, VerifyingKey};
+use p256::elliptic_curve::Generate;
 use p256::pkcs8::{DecodePrivateKey, DecodePublicKey, EncodePrivateKey};
 use p256::{PublicKey, SecretKey};
 use rand::RngCore;
@@ -159,9 +160,10 @@ impl CryptoService {
 
 impl CryptoService {
     fn generate() -> Result<Self, PlatformError> {
-        let mut rng = rand::thread_rng();
-        let ecdsa_signing_key = SigningKey::random(&mut rng);
-        let ecdh_secret_key = SecretKey::random(&mut rng);
+        // p256 0.14: keys come from the system CSPRNG via `Generate`; an RNG
+        // failure is an error, never a panic.
+        let ecdsa_signing_key = SigningKey::try_generate().map_err(|e| pe(&e))?;
+        let ecdh_secret_key = SecretKey::try_generate().map_err(|e| pe(&e))?;
         Self::from_keys(ecdsa_signing_key, ecdh_secret_key)
     }
 
@@ -374,5 +376,103 @@ mod tests {
         let h1 = svc.derive_room_key("same-room");
         let h2 = svc.derive_room_key("same-room");
         assert_eq!(svc.get_key(h1).unwrap(), svc.get_key(h2).unwrap());
+    }
+}
+
+/// Cross-version persistence: an identity written by the previous implementation
+/// (p256 0.13.2, fixture `tests/fixtures/identity-p256-0.13`) must load as the
+/// SAME identity: same fingerprint and public keys, the same deterministic
+/// (RFC 6979) signature, the same ECDH-derived key, and no silent regeneration.
+#[cfg(test)]
+mod cross_version {
+    use super::*;
+    use std::path::PathBuf;
+
+    fn fixture(name: &str) -> PathBuf {
+        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/fixtures/identity-p256-0.13")
+            .join(name)
+    }
+
+    fn expected() -> serde_json::Value {
+        let text = std::fs::read_to_string(fixture("expected.json")).unwrap();
+        serde_json::from_str(&text).unwrap()
+    }
+
+    fn field(e: &serde_json::Value, k: &str) -> String {
+        e[k].as_str().unwrap().to_string()
+    }
+
+    #[test]
+    fn previous_identity_loads_unchanged() {
+        let e = expected();
+        let svc = CryptoService::load(&fixture("identity.json")).unwrap();
+        assert_eq!(svc.fingerprint, field(&e, "fingerprint"));
+        assert_eq!(svc.pubkey_base64, field(&e, "pubkey_base64"));
+        assert_eq!(svc.dh_pubkey_base64, field(&e, "dh_pubkey_base64"));
+    }
+
+    #[test]
+    fn previous_signature_verifies_and_signing_is_unchanged() {
+        let e = expected();
+        let svc = CryptoService::load(&fixture("identity.json")).unwrap();
+        let (msg, sig) = (field(&e, "message"), field(&e, "signature_b64"));
+        assert!(svc.verify(&msg, &sig, &svc.pubkey_base64).unwrap());
+        assert!(!svc.verify("tampered", &sig, &svc.pubkey_base64).unwrap());
+        // RFC 6979 signing is deterministic: same key + message = same bytes.
+        assert_eq!(svc.sign(&msg).unwrap(), sig);
+    }
+
+    #[test]
+    fn previous_ecdh_key_and_ciphertext_are_unchanged() {
+        let e = expected();
+        let mut svc = CryptoService::load(&fixture("identity.json")).unwrap();
+        let mut peer = CryptoService::load(&fixture("peer.json")).unwrap();
+        assert_eq!(peer.dh_pubkey_base64, field(&e, "peer_dh_pubkey_base64"));
+        let h = svc.derive_shared_key(&peer.dh_pubkey_base64).unwrap();
+        let hp = peer.derive_shared_key(&svc.dh_pubkey_base64).unwrap();
+        let hex: String = svc
+            .export_key(h)
+            .unwrap()
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect();
+        assert_eq!(hex, field(&e, "ecdh_shared_key_hex"));
+        assert_eq!(svc.export_key(h).unwrap(), peer.export_key(hp).unwrap());
+        let (iv, ct) = (field(&e, "payload_iv_b64"), field(&e, "payload_ct_b64"));
+        assert_eq!(svc.decrypt(&iv, &ct, h).unwrap(), field(&e, "payload"));
+        assert_eq!(peer.decrypt(&iv, &ct, hp).unwrap(), field(&e, "payload"));
+    }
+
+    #[test]
+    fn load_or_generate_keeps_previous_identity_file() {
+        let e = expected();
+        let original = std::fs::read(fixture("identity.json")).unwrap();
+        let tmp = std::env::temp_dir().join(format!(
+            "jarvis-crypto-cross-version-{}.json",
+            std::process::id()
+        ));
+        std::fs::write(&tmp, &original).unwrap();
+        let svc = CryptoService::load_or_generate(&tmp).unwrap();
+        let after = std::fs::read(&tmp).unwrap();
+        let _ = std::fs::remove_file(&tmp);
+        assert_eq!(
+            svc.fingerprint,
+            field(&e, "fingerprint"),
+            "identity regenerated"
+        );
+        assert_eq!(after, original, "identity file rewritten");
+    }
+
+    #[test]
+    fn resaved_identity_file_is_byte_identical() {
+        let original = std::fs::read_to_string(fixture("identity.json")).unwrap();
+        let svc = CryptoService::load(&fixture("identity.json")).unwrap();
+        let tmp =
+            std::env::temp_dir().join(format!("jarvis-crypto-resave-{}.json", std::process::id()));
+        svc.save(&tmp).unwrap();
+        let resaved = std::fs::read_to_string(&tmp).unwrap();
+        let _ = std::fs::remove_file(&tmp);
+        assert_eq!(resaved, original);
     }
 }
