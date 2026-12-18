@@ -1,0 +1,12 @@
+#version 2
+#schema predicate	subject	object	grade	file	start	end
+DEFINES	jarvis_native::run	jarvis_native::run	COMPILER	jarvis_native/src/lib.rs	1	20
+PUBLIC	jarvis_native::run	jarvis_native::run	COMPILER	jarvis_native/src/lib.rs	1	20
+DEFINES	jarvis_native::alpha	jarvis_native::alpha	COMPILER	jarvis_native/src/lib.rs	21	40
+PUBLIC	jarvis_native::alpha	jarvis_native::alpha	COMPILER	jarvis_native/src/lib.rs	21	40
+DEFINES	jarvis_native::beta	jarvis_native::beta	COMPILER	jarvis_native/src/lib.rs	41	60
+PUBLIC	jarvis_native::beta	jarvis_native::beta	COMPILER	jarvis_native/src/lib.rs	41	60
+CALLS_RESOLVED	jarvis_native::run	jarvis_native::alpha	COMPILER	jarvis_native/src/lib.rs	5	8
+CALLS_RESOLVED	jarvis_native::run	jarvis_native::alpha	COMPILER	jarvis_native/src/lib.rs	9	12
+CALLS_RESOLVED	jarvis_native::run	jarvis_native::beta	COMPILER	jarvis_native/src/lib.rs	13	16
+CRATE	jarvis_native	COMPLETE	COMPILER	-	-	-
