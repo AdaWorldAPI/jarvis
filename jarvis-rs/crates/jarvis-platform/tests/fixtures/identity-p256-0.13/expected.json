@@ -1,0 +1,13 @@
+{
+  "dh_pubkey_base64": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE9iyRBDILAvWZH9WDjcUe6gVgTrDVE5WKSH0WjPFdkBx8Sn3IRzFkR7SOGUKScF8sR5M37/QtaraiBAvm+s9JEw==",
+  "ecdh_shared_key_hex": "0caa595595c7900de251d3a7b1144c4881dbdbdd27efc812166fcd08dccf4c23",
+  "fingerprint": "fb:28:01:3a:fd:11:fc:ea",
+  "generated_by": "jarvis-platform crypto.rs with p256 0.13.2 (Cargo.lock), base fdd6111",
+  "message": "jarvis cross-version message",
+  "payload": "jarvis cross-version payload",
+  "payload_ct_b64": "mDoXDoIvol7h6VZggTbaWuAa5e/kAylTZvEuTuAFPgmdTo+eTGEj7vQo+vA=",
+  "payload_iv_b64": "BNS5SSz4Y0CVb8/l",
+  "peer_dh_pubkey_base64": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEGNeO0psqcSuUMCrIZdGvaBWeoXP/NrwBZKPZWXnMv4w6DCxbxXNspus+X6cF63NUMC82fPJV4emVAvwuAaAidg==",
+  "pubkey_base64": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEBpcpVH/z1OoceXyqxTnuFLxM6MBtZc8+1H7dz5BGOJDbE97fcDPTk9Xy5vmiur24OD26GLVyANqXuFzhEDIoJA==",
+  "signature_b64": "p5JwP14o4c4usrYsUioubK7VqXJHKOTvAr9ydm/lRJjLIkjcSIHaHXdSVl80KSjzXvQXu/hQiE0v7U8KEz9OFA=="
+}
