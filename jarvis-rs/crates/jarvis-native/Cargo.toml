@@ -19,6 +19,7 @@ lance-graph-xlog = { git = "https://github.com/AdaWorldAPI/lance-graph", branch 
 
 [dev-dependencies]
 cognitive-shader-driver = { git = "https://github.com/AdaWorldAPI/lance-graph", branch = "main" }
+lance-graph-codegraph = { git = "https://github.com/AdaWorldAPI/lance-graph", branch = "main" }
 lance-graph-mask-risc = { git = "https://github.com/AdaWorldAPI/lance-graph", branch = "main" }
 
 [features]

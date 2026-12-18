@@ -247,7 +247,7 @@ fn fold(c: &mut Composed, store: &BindStore) -> Result<Resolution<Vec<i64>>, Vie
     bag_count_view(
         store,
         c.table.frames(),
-        &mut c.cube,
+        &c.cube,
         Some(&method),
         words,
         &c.table,
@@ -295,12 +295,12 @@ fn known_observation_resolves_natively_and_matches_the_independent_oracle() {
 #[test]
 fn unresolved_runs_no_program_and_is_not_a_native_refusal() {
     let store = store();
-    let mut c = composed(None);
+    let c = composed(None);
     let before = c.cube.stats().programs;
     let result = bag_count_view(
         &store,
         c.table.frames(),
-        &mut c.cube,
+        &c.cube,
         None,
         words,
         &c.table,
@@ -351,7 +351,7 @@ fn stale_frame_is_refused_before_any_program_runs() {
 fn foreign_frame_store_is_refused_before_any_program_runs() {
     let store = store();
     let method = store.method_ref(CLASS, BAGCOUNT).unwrap();
-    let mut c = composed(None);
+    let c = composed(None);
     let before = c.cube.stats().programs;
     let foreign = FrameStore::new(FrameRevisions {
         source: 0xF0,
@@ -362,7 +362,7 @@ fn foreign_frame_store_is_refused_before_any_program_runs() {
     let refused = bag_count_view(
         &store,
         &foreign,
-        &mut c.cube,
+        &c.cube,
         Some(&method),
         words,
         &c.table,
@@ -382,12 +382,12 @@ fn a_reference_issued_by_another_store_cannot_execute() {
     let foreign_store = store();
     let store = store();
     let foreign_method = foreign_store.method_ref(CLASS, BAGCOUNT).unwrap();
-    let mut c = composed(None);
+    let c = composed(None);
     let before = c.cube.stats().programs;
     let refused = bag_count_view(
         &store,
         c.table.frames(),
-        &mut c.cube,
+        &c.cube,
         Some(&foreign_method),
         words,
         &c.table,
@@ -577,7 +577,7 @@ fn a_repeated_premise_counts_twice_in_the_bag() {
     let native = bag_count_view(
         &store,
         table.frames(),
-        &mut cube,
+        &cube,
         Some(&method),
         words,
         &table,

@@ -65,7 +65,7 @@ pub fn bind_contribution(
 pub fn bag_count_view(
     store: &BindStore,
     frames: &FrameStore,
-    cube: &mut Cube,
+    cube: &Cube,
     method: Option<&MethodRef>,
     words: impl Fn(AlgebraRef) -> Option<Word>,
     table: &MapTable,
