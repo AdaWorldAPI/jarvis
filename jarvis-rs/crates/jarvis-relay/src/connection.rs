@@ -239,7 +239,7 @@ pub async fn handle_connection(
                             match store.get_peer_tx(&session_id, role).await {
                                 Ok(Some(peer)) => {
                                     // Mobile sends `{"type":"ping"}` on the WebSocket for keepalive; desktop
-                                    // does not consume it as a relay envelope -- drop here to avoid noise.
+                                    // does not consume it as a relay envelope — drop here to avoid noise.
                                     if !is_relay_keepalive_ping(&text)
                                         && peer.send(text.to_string()).await.is_err()
                                     {
