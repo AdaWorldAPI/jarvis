@@ -42,9 +42,29 @@ pub async fn handle_connection(
         SessionKind::Bridge => match role {
             Role::Desktop => {
                 // Enforce global session cap.
-                if store.count().await >= limiter.max_total_sessions() {
+                let session_count = match store.try_count().await {
+                    Ok(count) => count,
+                    Err(e) => {
+                        let _ =
+                            send_response(&mut sink, &RelayResponse::Error { message: e.into() })
+                                .await;
+                        return;
+                    }
+                };
+                if session_count >= limiter.max_total_sessions() {
                     // Check if this is a reconnect (session already exists).
-                    if !store.exists(&session_id).await {
+                    let session_exists = match store.try_exists(&session_id).await {
+                        Ok(exists) => exists,
+                        Err(e) => {
+                            let _ = send_response(
+                                &mut sink,
+                                &RelayResponse::Error { message: e.into() },
+                            )
+                            .await;
+                            return;
+                        }
+                    };
+                    if !session_exists {
                         let _ = send_response(
                             &mut sink,
                             &RelayResponse::Error {
@@ -61,7 +81,7 @@ pub async fn handle_connection(
                     Ok(false) => {
                         // Session already exists -- desktop is reconnecting. Allow it by
                         // unregistering the old desktop first.
-                        store.unregister(&session_id, Role::Desktop).await;
+                        let _ = store.unregister(&session_id, Role::Desktop).await;
                         let _ = store.ensure_session(&session_id, SessionKind::Bridge).await;
                     }
                     Err(_) => {
@@ -78,7 +98,16 @@ pub async fn handle_connection(
             }
             Role::Mobile => {
                 // Verify session exists (created by desktop)
-                if !store.exists(&session_id).await {
+                let session_exists = match store.try_exists(&session_id).await {
+                    Ok(exists) => exists,
+                    Err(e) => {
+                        let _ =
+                            send_response(&mut sink, &RelayResponse::Error { message: e.into() })
+                                .await;
+                        return;
+                    }
+                };
+                if !session_exists {
                     let _ = send_response(
                         &mut sink,
                         &RelayResponse::Error {
@@ -101,7 +130,7 @@ pub async fn handle_connection(
             }
 
             if matches!(role, Role::Host) {
-                store.unregister(&session_id, Role::Host).await;
+                let _ = store.unregister(&session_id, Role::Host).await;
             }
         }
     }
@@ -160,7 +189,7 @@ pub async fn handle_connection(
     .await
     .is_err()
     {
-        store.unregister(&session_id, role).await;
+        let _ = store.unregister(&session_id, role).await;
         return;
     }
 
@@ -174,12 +203,22 @@ pub async fn handle_connection(
     } else {
         if matches!(role, Role::Host) {
             let json = serde_json::to_string(&RelayResponse::HostConnected).unwrap();
-            for peer in store.spectator_targets(&session_id).await {
-                let _ = peer.send(json.clone()).await;
+            match store.try_spectator_targets(&session_id).await {
+                Ok(spectators) => {
+                    for peer in spectators {
+                        let _ = peer.send(json.clone()).await;
+                    }
+                }
+                Err(e) => {
+                    let _ =
+                        send_response(&mut sink, &RelayResponse::Error { message: e.into() }).await;
+                }
             }
         }
 
-        notify_viewer_count(&store, &session_id).await;
+        if let Err(e) = notify_viewer_count(&store, &session_id).await {
+            let _ = send_response(&mut sink, &RelayResponse::Error { message: e.into() }).await;
+        }
     }
 
     // 5. Forwarding loop.
@@ -197,19 +236,42 @@ pub async fn handle_connection(
                 match frame {
                     Some(Ok(Message::Text(text))) => {
                         if role.session_kind() == SessionKind::Bridge {
-                            if let Some(peer) = store.get_peer_tx(&session_id, role).await {
-                                // Mobile sends `{"type":"ping"}` on the WebSocket for keepalive; desktop
-                                // does not consume it as a relay envelope — drop here to avoid noise.
-                                if !is_relay_keepalive_ping(&text)
-                                    && peer.send(text.to_string()).await.is_err()
-                                {
-                                    tracing::debug!(session = %session_id, "Peer channel closed");
+                            match store.get_peer_tx(&session_id, role).await {
+                                Ok(Some(peer)) => {
+                                    // Mobile sends `{"type":"ping"}` on the WebSocket for keepalive; desktop
+                                    // does not consume it as a relay envelope — drop here to avoid noise.
+                                    if !is_relay_keepalive_ping(&text)
+                                        && peer.send(text.to_string()).await.is_err()
+                                    {
+                                        tracing::debug!(session = %session_id, "Peer channel closed");
+                                    }
+                                }
+                                Ok(None) => {}
+                                Err(e) => {
+                                    let _ = send_response(
+                                        &mut sink,
+                                        &RelayResponse::Error { message: e.into() },
+                                    )
+                                    .await;
+                                    break;
                                 }
                             }
                         } else if matches!(role, Role::Host) {
-                            for peer in store.spectator_targets(&session_id).await {
-                                if peer.send(text.to_string()).await.is_err() {
-                                    tracing::debug!(session = %session_id, "Spectator channel closed");
+                            match store.try_spectator_targets(&session_id).await {
+                                Ok(spectators) => {
+                                    for peer in spectators {
+                                        if peer.send(text.to_string()).await.is_err() {
+                                            tracing::debug!(session = %session_id, "Spectator channel closed");
+                                        }
+                                    }
+                                }
+                                Err(e) => {
+                                    let _ = send_response(
+                                        &mut sink,
+                                        &RelayResponse::Error { message: e.into() },
+                                    )
+                                    .await;
+                                    break;
                                 }
                             }
                         }
@@ -237,21 +299,23 @@ pub async fn handle_connection(
     );
 
     drop(rx);
-    store.unregister(&session_id, role).await;
+    let _ = store.unregister(&session_id, role).await;
 
     if role.session_kind() == SessionKind::Bridge {
-        if let Some(peer) = store.get_peer_tx(&session_id, role).await {
+        if let Ok(Some(peer)) = store.get_peer_tx(&session_id, role).await {
             let json = serde_json::to_string(&RelayResponse::PeerDisconnected).unwrap();
             let _ = peer.send(json).await;
         }
     } else {
         if matches!(role, Role::Host) {
             let json = serde_json::to_string(&RelayResponse::HostDisconnected).unwrap();
-            for peer in store.spectator_targets(&session_id).await {
-                let _ = peer.send(json.clone()).await;
+            if let Ok(spectators) = store.try_spectator_targets(&session_id).await {
+                for peer in spectators {
+                    let _ = peer.send(json.clone()).await;
+                }
             }
         }
-        notify_viewer_count(&store, &session_id).await;
+        let _ = notify_viewer_count(&store, &session_id).await;
     }
 }
 
@@ -317,13 +381,12 @@ async fn send_response(
     sink.send(Message::Text(json.into())).await
 }
 
-async fn notify_viewer_count(store: &SessionStore, session_id: &str) {
-    let json = serde_json::to_string(&RelayResponse::ViewerCount {
-        count: store.viewer_count(session_id).await,
-    })
-    .unwrap();
+async fn notify_viewer_count(store: &SessionStore, session_id: &str) -> Result<(), &'static str> {
+    let count = store.try_viewer_count(session_id).await?;
+    let json = serde_json::to_string(&RelayResponse::ViewerCount { count }).unwrap();
 
-    for peer in store.broadcast_targets(session_id).await {
+    for peer in store.try_broadcast_targets(session_id).await? {
         let _ = peer.send(json.clone()).await;
     }
+    Ok(())
 }

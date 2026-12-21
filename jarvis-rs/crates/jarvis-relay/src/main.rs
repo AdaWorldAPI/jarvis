@@ -72,7 +72,9 @@ async fn main() {
     tokio::spawn(async move {
         loop {
             tokio::time::sleep(Duration::from_secs(60)).await;
-            reaper_store.reap_stale(ttl).await;
+            if let Err(error) = reaper_store.reap_stale(ttl).await {
+                tracing::error!(%error, "Session reaper refused resident state");
+            }
             let count = reaper_store.count().await;
             tracing::debug!(sessions = count, "Reaper tick");
         }

@@ -17,3 +17,12 @@ serde_json = { workspace = true }
 tracing = { workspace = true }
 tracing-subscriber = { workspace = true }
 clap = { workspace = true }
+lance-graph-contract = { git = "https://github.com/AdaWorldAPI/lance-graph", branch = "main" }
+lance-graph-intake = { git = "https://github.com/AdaWorldAPI/lance-graph", branch = "main" }
+lance-graph-quack = { git = "https://github.com/AdaWorldAPI/lance-graph", branch = "main" }
+
+[features]
+default = []
+# Negative control only: disables the native fact read that drives relay
+# forwarding decisions. The production parity test must fail with this feature.
+disable-native-session-facts = []
