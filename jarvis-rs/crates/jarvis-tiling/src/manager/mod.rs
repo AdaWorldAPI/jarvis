@@ -164,6 +164,53 @@ mod tests {
         assert!((layout[0].1.width - 1920.0).abs() < 0.01);
     }
 
+    /// The pane a click lands on, by the same half-open containment test the
+    /// app's mouse handler applies to `compute_layout`
+    /// (`jarvis-app/src/app_state/event_handler.rs`).
+    fn hit(layout: &[(u32, Rect)], x: f64, y: f64) -> Option<u32> {
+        layout
+            .iter()
+            .find(|(_, r)| x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height)
+            .map(|(id, _)| *id)
+    }
+
+    /// Zoom pane 1, focus pane 2, toggle zoom again: membership stays two
+    /// panes, exactly one pane stays visible, and the viewport and the hit
+    /// target move from pane 1 to pane 2. `layout_zoomed` covers only the
+    /// first zoom. This fails if zoom follows focus (step 2) or if a second
+    /// toggle always unzooms (step 3).
+    #[test]
+    fn zoom_toggle_retargets_to_newly_focused_pane() {
+        let mut mgr = TilingManager::new();
+        mgr.split(Direction::Horizontal);
+        mgr.focus_pane(1);
+        let (cx, cy) = (960.0, 540.0);
+
+        // 1. Zoom pane 1.
+        assert!(mgr.zoom_toggle());
+        let layout = mgr.compute_layout(viewport());
+        assert_eq!(layout, vec![(1, viewport())]);
+        assert_eq!(hit(&layout, cx, cy), Some(1));
+
+        // 2. Focus pane 2: the zoom target does not follow focus.
+        assert!(mgr.focus_pane(2));
+        assert_eq!(mgr.zoomed_id(), Some(1));
+        assert_eq!(mgr.compute_layout(viewport()), vec![(1, viewport())]);
+
+        // 3. Toggle zoom again: the target moves to the focused pane.
+        assert!(mgr.zoom_toggle());
+        assert_eq!(mgr.zoomed_id(), Some(2));
+        assert_eq!(mgr.pane_count(), 2);
+        let layout = mgr.compute_layout(viewport());
+        assert_eq!(layout, vec![(2, viewport())]);
+        assert_eq!(hit(&layout, cx, cy), Some(2));
+
+        // 4. Toggle once more: zoom ends and both panes are laid out again.
+        assert!(mgr.zoom_toggle());
+        assert!(!mgr.is_zoomed());
+        assert_eq!(mgr.compute_layout(viewport()).len(), 2);
+    }
+
     #[test]
     fn resize_adjusts_ratio() {
         let mut mgr = TilingManager::new();
