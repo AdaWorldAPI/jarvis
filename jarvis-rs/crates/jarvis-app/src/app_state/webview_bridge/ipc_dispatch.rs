@@ -1,7 +1,7 @@
 //! IPC message validation and dispatch from webview to Rust handlers.
 
 use jarvis_platform::input::KeyCombo;
-use jarvis_webview::{IpcMessage, IpcPayload};
+use jarvis_webview::{IpcMessage, IpcPayload, PageOrigin};
 
 use crate::app_state::core::JarvisApp;
 
@@ -60,13 +60,36 @@ pub fn is_ipc_kind_allowed(kind: &str) -> bool {
     ALLOWED_IPC_KINDS.contains(&kind)
 }
 
+/// Check whether a page of this origin may send this message.
+///
+/// A website may only ask for focus and press Escape, which leaves it. It can
+/// forge both, so no other key is accepted: shortcuts run app actions.
+fn is_ipc_allowed_from(origin: PageOrigin, msg: &IpcMessage) -> bool {
+    match origin {
+        PageOrigin::Jarvis => is_ipc_kind_allowed(&msg.kind),
+        PageOrigin::External => match msg.kind.as_str() {
+            "panel_focus" => true,
+            "keybind" => matches!(
+                &msg.payload,
+                IpcPayload::Json(v) if *v == serde_json::json!({ "key": "Escape" })
+            ),
+            _ => false,
+        },
+    }
+}
+
 // =============================================================================
 // DISPATCH
 // =============================================================================
 
 impl JarvisApp {
     /// Handle a single IPC message from a webview.
-    pub(in crate::app_state) fn handle_ipc_message(&mut self, pane_id: u32, body: &str) {
+    pub(in crate::app_state) fn handle_ipc_message(
+        &mut self,
+        pane_id: u32,
+        origin: PageOrigin,
+        body: &str,
+    ) {
         let msg = match IpcMessage::from_json(body) {
             Some(m) => m,
             None => {
@@ -79,11 +102,12 @@ impl JarvisApp {
             }
         };
 
-        if !is_ipc_kind_allowed(&msg.kind) {
+        if !is_ipc_allowed_from(origin, &msg) {
             tracing::warn!(
                 pane_id,
+                ?origin,
                 kind = %msg.kind,
-                "IPC message rejected: unknown kind"
+                "IPC message rejected: not allowed for this page"
             );
             return;
         }
@@ -381,6 +405,22 @@ impl JarvisApp {
                 self.notify_focus_changed();
                 return;
             }
+
+            // A website reached by a link has no page to go back to, and its
+            // pane takes no other key. Give the pane its terminal back.
+            let is_external = self
+                .webviews
+                .as_ref()
+                .and_then(|r| r.get(pane_id))
+                .is_some_and(|h| h.is_external());
+            if is_external {
+                if let Some(ref mut registry) = self.webviews {
+                    registry.destroy(pane_id);
+                }
+                self.create_webview_for_pane(pane_id);
+                self.notify_focus_changed();
+                return;
+            }
         }
 
         let combo = KeyCombo::from_winit(ctrl, alt, shift, meta, key.clone());
@@ -426,6 +466,39 @@ mod tests {
         assert!(is_ipc_kind_allowed("music_scan"));
         assert!(is_ipc_kind_allowed("music_search"));
         assert!(is_ipc_kind_allowed("music_set_dir"));
+    }
+
+    #[test]
+    fn own_pages_may_send_every_listed_kind() {
+        for kind in ALLOWED_IPC_KINDS {
+            let msg = IpcMessage::json(*kind, serde_json::json!({}));
+            assert!(is_ipc_allowed_from(PageOrigin::Jarvis, &msg), "{kind}");
+        }
+        let unknown = IpcMessage::json("exec", serde_json::json!({}));
+        assert!(!is_ipc_allowed_from(PageOrigin::Jarvis, &unknown));
+    }
+
+    #[test]
+    fn websites_may_only_ask_for_focus() {
+        for kind in ALLOWED_IPC_KINDS {
+            let msg = IpcMessage::json(*kind, serde_json::json!({}));
+            assert_eq!(
+                is_ipc_allowed_from(PageOrigin::External, &msg),
+                *kind == "panel_focus",
+                "{kind}"
+            );
+        }
+    }
+
+    #[test]
+    fn websites_may_press_escape_and_no_other_key() {
+        let key = |payload| {
+            is_ipc_allowed_from(PageOrigin::External, &IpcMessage::json("keybind", payload))
+        };
+        assert!(key(serde_json::json!({ "key": "Escape" })));
+        assert!(!key(serde_json::json!({ "key": "T", "meta": true })));
+        assert!(!key(serde_json::json!({ "key": "Enter" })));
+        assert!(!key(serde_json::json!({ "key": "Escape", "ctrl": true })));
     }
 
     #[test]

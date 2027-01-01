@@ -127,6 +127,17 @@ impl JarvisApp {
                 self.toggle_blank_for_focused_pane();
             }
             Action::OpenCommandPalette => {
+                // The palette is drawn by the page in the focused pane, and a
+                // website is not allowed to see or operate it.
+                let on_website = self
+                    .webviews
+                    .as_ref()
+                    .and_then(|r| r.get(self.tiling.focused_id()))
+                    .is_some_and(|h| h.is_external());
+                if on_website {
+                    tracing::info!("Command palette unavailable on a website: press Escape first");
+                    return;
+                }
                 self.command_palette_open = true;
                 let mut palette = jarvis_renderer::CommandPalette::new(&self.registry);
                 self.inject_plugin_items(&mut palette);

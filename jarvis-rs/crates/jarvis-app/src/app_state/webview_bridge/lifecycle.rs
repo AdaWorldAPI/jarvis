@@ -336,8 +336,12 @@ impl JarvisApp {
 
         for event in events {
             match event {
-                WebViewEvent::IpcMessage { pane_id, body } => {
-                    self.handle_ipc_message(pane_id, &body);
+                WebViewEvent::IpcMessage {
+                    pane_id,
+                    origin,
+                    body,
+                } => {
+                    self.handle_ipc_message(pane_id, origin, &body);
                 }
                 WebViewEvent::PageLoad {
                     pane_id,

@@ -1,4 +1,7 @@
+use tracing::debug;
 use wry::WebView;
+
+use crate::trust::PaneTrust;
 
 /// Handle to a managed WebView instance. Provides methods to interact
 /// with the underlying WebView (navigate, evaluate JS, resize, etc.).
@@ -11,6 +14,8 @@ pub struct WebViewHandle {
     pub(super) current_url: String,
     /// Current title.
     pub(super) current_title: String,
+    /// Whether this WebView has shown a website.
+    pub(super) trust: PaneTrust,
 }
 
 impl WebViewHandle {
@@ -29,8 +34,15 @@ impl WebViewHandle {
         &self.current_title
     }
 
+    /// Whether this WebView has shown a website. It then stays cut off from
+    /// Jarvis until it is destroyed and created again.
+    pub fn is_external(&self) -> bool {
+        self.trust.is_external()
+    }
+
     /// Navigate to a URL.
     pub fn load_url(&mut self, url: &str) -> Result<(), wry::Error> {
+        self.trust.note_page(url);
         self.current_url = url.to_string();
         self.webview.load_url(url)
     }
@@ -47,7 +59,14 @@ impl WebViewHandle {
     }
 
     /// Send a typed IPC message to JavaScript.
+    ///
+    /// Nothing is sent to a website: the messages carry terminal output,
+    /// settings and clipboard content.
     pub fn send_ipc(&self, kind: &str, payload: &serde_json::Value) -> Result<(), wry::Error> {
+        if self.is_external() {
+            debug!(pane_id = self.pane_id, kind, "IPC not sent to a website");
+            return Ok(());
+        }
         let script = crate::ipc::js_dispatch_message(kind, payload);
         self.webview.evaluate_script(&script)
     }
