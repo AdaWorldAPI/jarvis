@@ -389,7 +389,7 @@ If you add, remove, or rename a plugin folder, or change `plugin.toml`, you need
 
 ## 8.6 The IPC Bridge API
 
-Every webview in Jarvis -- including plugins -- receives the IPC bridge automatically. It is injected as an initialization script (`IPC_INIT_SCRIPT`) that runs before any page scripts. The bridge is available at `window.jarvis.ipc`.
+Every page that Jarvis serves itself (`jarvis://localhost/...`) -- including local plugins -- receives the IPC bridge automatically. Websites, including bookmarks, do not: Jarvis accepts only a focus request and the Escape key from them, and sends them nothing. Other Jarvis shortcuts and the command palette work again after Escape. It is injected as an initialization script (`IPC_INIT_SCRIPT`) that runs before any page scripts. The bridge is available at `window.jarvis.ipc`.
 
 ### 8.6.1 Core Methods
 

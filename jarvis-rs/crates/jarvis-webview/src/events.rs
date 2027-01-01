@@ -2,6 +2,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::trust::PageOrigin;
+
 /// State of a page load lifecycle.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum PageLoadState {
@@ -32,7 +34,11 @@ pub enum WebViewEvent {
     /// Document title changed.
     TitleChanged { pane_id: u32, title: String },
     /// An IPC message was received from JavaScript.
-    IpcMessage { pane_id: u32, body: String },
+    IpcMessage {
+        pane_id: u32,
+        origin: PageOrigin,
+        body: String,
+    },
     /// A navigation was requested. If `allowed` is false, it was blocked.
     NavigationRequested { pane_id: u32, url: String },
     /// WebView was closed / destroyed.

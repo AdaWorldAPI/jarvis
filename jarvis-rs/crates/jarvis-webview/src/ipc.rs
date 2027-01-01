@@ -53,6 +53,24 @@ impl IpcMessage {
 /// This is injected as an initialization script into every WebView.
 pub const IPC_INIT_SCRIPT: &str = r#"
 (function() {
+    // Websites get no bridge, only the two messages Rust accepts from them:
+    // focus on click, and Escape to leave the page. This keeps their own
+    // shortcuts and clipboard working. The protection itself is in Rust.
+    var _own = (location.protocol === 'jarvis:' && location.host === 'localhost')
+        || location.origin === 'http://jarvis.localhost';
+    if (!_own && location.href !== 'about:blank') {
+        var _post = function(kind, payload) {
+            window.ipc.postMessage(JSON.stringify({ kind: kind, payload: payload }));
+        };
+        document.addEventListener('mousedown', function() {
+            _post('panel_focus', {});
+        }, true);
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape' && !e.repeat) _post('keybind', { key: 'Escape' });
+        }, true);
+        return;
+    }
+
     // Jarvis IPC bridge
     window.jarvis = window.jarvis || {};
     window.jarvis.ipc = {

@@ -6,6 +6,7 @@ use wry::WebViewBuilder;
 
 use crate::content::ContentProvider;
 use crate::ipc::IPC_INIT_SCRIPT;
+use crate::trust::PaneTrust;
 
 use super::handle::WebViewHandle;
 use super::types::WebViewConfig;
@@ -25,6 +26,10 @@ impl WebViewManager {
     ) -> Result<WebViewHandle, wry::Error> {
         let events = Arc::clone(&self.events);
         let pid = pane_id;
+        let trust = PaneTrust::default();
+        if let Some(url) = &config.url {
+            trust.note_page(url);
+        }
 
         // Start building the WebView
         let mut builder = WebViewBuilder::new()
@@ -44,16 +49,16 @@ impl WebViewManager {
         }
 
         // IPC handler: JS -> Rust
-        builder = Self::attach_ipc_handler(builder, Arc::clone(&events), pid);
+        builder = Self::attach_ipc_handler(builder, Arc::clone(&events), pid, trust.clone());
 
         // Page load handler
-        builder = Self::attach_page_load_handler(builder, Arc::clone(&events), pid);
+        builder = Self::attach_page_load_handler(builder, Arc::clone(&events), pid, trust.clone());
 
         // Title change handler
         builder = Self::attach_title_handler(builder, Arc::clone(&events), pid);
 
         // Navigation handler — allowlist + any https://
-        builder = Self::attach_navigation_handler(builder, Arc::clone(&events), pid);
+        builder = Self::attach_navigation_handler(builder, Arc::clone(&events), pid, trust.clone());
 
         // Custom protocol for bundled content
         builder = self.attach_custom_protocol(builder);
@@ -81,6 +86,7 @@ impl WebViewManager {
             pane_id,
             current_url: initial_url,
             current_title: String::new(),
+            trust,
         })
     }
 

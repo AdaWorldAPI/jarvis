@@ -397,6 +397,8 @@ Internal map of `reqId -> { resolve, reject }` for pending request-response call
 
 Every message must have a `kind` field that appears in the `ALLOWED_IPC_KINDS` allowlist or it is rejected.
 
+Only pages that Jarvis serves itself (`jarvis://localhost/...`) may send these kinds. From any other page Jarvis accepts `panel_focus` and the Escape key, nothing else. A webview that has shown a website stays restricted until it is destroyed; Escape does that and restores the pane.
+
 #### Terminal / PTY
 
 | Kind | Payload | Description |

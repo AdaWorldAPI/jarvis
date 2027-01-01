@@ -4,6 +4,7 @@ use tracing::{debug, warn};
 use wry::WebViewBuilder;
 
 use crate::events::{PageLoadState, WebViewEvent};
+use crate::trust::PaneTrust;
 
 use super::WebViewManager;
 
@@ -41,8 +42,10 @@ impl WebViewManager {
         builder: WebViewBuilder<'a>,
         events: Arc<Mutex<Vec<WebViewEvent>>>,
         pid: u32,
+        trust: PaneTrust,
     ) -> WebViewBuilder<'a> {
         builder.with_ipc_handler(move |request| {
+            let origin = trust.sender(request.uri());
             let body = request.body().to_string();
 
             // Validate that the IPC body is valid JSON before forwarding
@@ -57,7 +60,11 @@ impl WebViewManager {
 
             debug!(pane_id = pid, body_len = body.len(), "IPC message from JS");
             if let Ok(mut evts) = events.lock() {
-                evts.push(WebViewEvent::IpcMessage { pane_id: pid, body });
+                evts.push(WebViewEvent::IpcMessage {
+                    pane_id: pid,
+                    origin,
+                    body,
+                });
             }
         })
     }
@@ -66,8 +73,10 @@ impl WebViewManager {
         builder: WebViewBuilder<'a>,
         events: Arc<Mutex<Vec<WebViewEvent>>>,
         pid: u32,
+        trust: PaneTrust,
     ) -> WebViewBuilder<'a> {
         builder.with_on_page_load_handler(move |event, url| {
+            trust.note_page(&url);
             let state = PageLoadState::from(event);
             debug!(pane_id = pid, ?state, url = %url, "page load");
             if let Ok(mut evts) = events.lock() {
@@ -100,8 +109,18 @@ impl WebViewManager {
         builder: WebViewBuilder<'a>,
         events: Arc<Mutex<Vec<WebViewEvent>>>,
         pid: u32,
+        trust: PaneTrust,
     ) -> WebViewBuilder<'a> {
         builder.with_navigation_handler(move |url| {
+            if !trust.allows_navigation(&url) {
+                warn!(
+                    pane_id = pid,
+                    url = %url,
+                    "navigation blocked: a website may not open a Jarvis page"
+                );
+                return false;
+            }
+
             if !url.starts_with("https://")
                 && !url.starts_with("http://")
                 && !is_navigation_allowed(&url)
